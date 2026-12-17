@@ -48,7 +48,7 @@ describe("renderReviewCard", () => {
     for (const design of CARD_DESIGNS) {
       const svg = renderReviewCard({ shortUrl: URL, design, variant: "nfc" });
       expect(svg).not.toContain('shape-rendering="crispEdges"');
-      expect(svg).not.toContain("<circle cx=");
+      expect(svg).not.toContain('fill="#000000"');
       expect(svg).toContain(">NFC<");
     }
   });
@@ -73,7 +73,35 @@ describe("renderReviewCard", () => {
   });
 
   it("uses pure black for every QR module, which prints as K100", () => {
-    const official = renderReviewCard({ shortUrl: URL, design: "official", variant: "qr" });
-    expect(official).toContain('fill="#000000" shape-rendering="crispEdges"');
+    for (const design of ["official", "instagram", "whatsapp"] as const) {
+      const svg = renderReviewCard({ shortUrl: URL, design, variant: "qr" });
+      expect(svg).toContain('fill="#000000" shape-rendering="crispEdges"');
+    }
+  });
+
+  it("renders the Instagram and WhatsApp designs with their brand copy and colours", () => {
+    const instagram = renderReviewCard({ shortUrl: URL, design: "instagram", variant: "qr" });
+    expect(instagram).toContain(">Síguenos en<");
+    expect(instagram).toContain(">Instagram<");
+    expect(instagram).toContain("#D62976");
+    expect(instagram).toContain(">Escanea con tu cámara<");
+
+    const whatsapp = renderReviewCard({ shortUrl: URL, design: "whatsapp", variant: "qr" });
+    expect(whatsapp).toContain(">Escríbenos por<");
+    expect(whatsapp).toContain(">WhatsApp<");
+    expect(whatsapp).toContain("#25D366");
+    expect(whatsapp).toContain(">Escanea con tu cámara<");
+  });
+
+  it("keeps the short-link QR and NFC material in the Instagram and WhatsApp designs", () => {
+    const matrix = qrMatrix(URL);
+    for (const design of ["instagram", "whatsapp"] as const) {
+      const qr = renderReviewCard({ shortUrl: URL, design, variant: "qr" });
+      expect(qr).toContain(`d="${matrixToPath(matrix, { x: 37, y: 51 }, 26 / matrix.length)}"`);
+
+      const hybrid = renderReviewCard({ shortUrl: URL, design, variant: "hybrid" });
+      expect(hybrid).toContain(`d="${matrixToPath(matrix, { x: 17, y: 52 }, 22 / matrix.length)}"`);
+      expect(hybrid).toContain(">NFC<");
+    }
   });
 });

@@ -51,7 +51,12 @@ describe("Cards section (React)", () => {
     expect(screen.getByLabelText("Híbrido: QR + NFC")).toBeChecked();
     screen.getByLabelText("Solo QR Centrado");
     screen.getByLabelText("Solo NFC Centrado");
-    expect([...field("card-design").options].map((o) => o.text)).toEqual(["Estándar Oficial Google", "Vidrio minimalista"]);
+    expect([...field("card-design").options].map((o) => o.text)).toEqual([
+      "Estándar Oficial Google",
+      "Vidrio minimalista",
+      "Instagram (Síguenos)",
+      "WhatsApp (Escríbenos)",
+    ]);
     expect([...field("card-sheet").options].map((o) => [o.value, o.text])).toEqual([
       ["297x420", "A3 vertical (297×420 mm)"],
       ["420x297", "A3 horizontal (420×297 mm)"],
@@ -122,6 +127,21 @@ describe("Cards section (React)", () => {
     const card = sheets[0]!.querySelector(".print-card")!;
     expect(card.className).toBe("print-card is-mirror is-crop");
     expect(card.querySelector("svg")!.getAttribute("data-path")).toBe("/api/links/a/card.svg?design=minimal&variant=qr");
+  });
+
+  it("requests the Instagram and WhatsApp designs and tells the owner where the short link must point", async () => {
+    const calls = queueWith([{ id: "a", short_code: "AAA" }]);
+    await mount();
+
+    fireEvent.change(field("card-design"), { target: { value: "instagram" } });
+    await act(async () => {});
+    expect(calls.api).toContain("/api/links/a/card.svg?design=instagram&variant=hybrid");
+    screen.getByText(/apunta ese enlace a tu perfil de Instagram/);
+
+    fireEvent.change(field("card-design"), { target: { value: "whatsapp" } });
+    await act(async () => {});
+    expect(calls.api).toContain("/api/links/a/card.svg?design=whatsapp&variant=hybrid");
+    screen.getByText(/apunta ese enlace a tu WhatsApp/);
   });
 
   it("drops the margin and gap on the one-card sheet", async () => {

@@ -3,8 +3,9 @@ import { matrixToPath, qrMatrix } from "../api/qr";
 // ---------------------------------------------------------------------------
 // The 10×10 cm review card, as SVG (odd/tasks/print-queue-cards.md S4)
 //
-// A port of the generator the operator designed: two designs ("official", the
-// Google-coloured arc, and "minimal", the clean glass card) in three variants
+// A port of the generator the operator designed: "official" (the Google-coloured
+// arc), "minimal" (the clean glass card), and the Instagram and WhatsApp card
+// designs for short links that point at a profile or chat, in three variants
 // (QR + NFC, QR only, NFC only). Geometry is in millimetres on a 100×100
 // viewBox, so the same string is the screen preview and the printed card.
 //
@@ -17,7 +18,7 @@ import { matrixToPath, qrMatrix } from "../api/qr";
 // sheet (a CSS transform and an outline) and the dashboard applies them.
 // ---------------------------------------------------------------------------
 
-export const CARD_DESIGNS = ["official", "minimal"] as const;
+export const CARD_DESIGNS = ["official", "minimal", "instagram", "whatsapp"] as const;
 export const CARD_VARIANTS = ["hybrid", "qr", "nfc"] as const;
 export type CardDesign = (typeof CARD_DESIGNS)[number];
 export type CardVariant = (typeof CARD_VARIANTS)[number];
@@ -35,6 +36,20 @@ const INK = "#202124";
 const SLATE = "#2c3e50";
 const SLATE_L = "#3b5168";
 const GOLD = "#E8A317";
+
+const WA_GREEN = "#25D366";
+const WA_DARK = "#075E54";
+/** Instagram's gradient; the design's accent for glyph, wordmark and QR frame. */
+const IG_GRADIENT = `<linearGradient id="ig-grad" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FEDA75"/>
+  <stop offset="0.4" stop-color="#FA7E1E"/>
+  <stop offset="0.6" stop-color="#D62976"/>
+  <stop offset="0.8" stop-color="#962FBF"/>
+  <stop offset="1" stop-color="#4F5BD5"/>
+</linearGradient>`;
+/** WhatsApp's speech-bubble-and-handset mark (Simple Icons geometry). */
+const WA_GLYPH_PATH =
+  "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.347-.347.52-.52.174-.174.232-.298.347-.497.116-.198.058-.372-.058-.52-.115-.148-.657-1.585-.902-2.164-.238-.57-.48-.493-.66-.502l-.56-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.71.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z";
 
 function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
   const a = (deg * Math.PI) / 180;
@@ -80,22 +95,22 @@ function squareQr(url: string, x: number, y: number, size: number): string {
 }
 
 /** A phone with NFC waves, centred on (cx, cy), scale k. */
-function nfcIcon(cx: number, cy: number, k: number): string {
+function nfcIcon(cx: number, cy: number, k: number, colour = INK): string {
   const w = 10 * k, h = 15 * k, sw = 0.75 * k;
   const wave = (dir: number, r: number) => {
     const x = cx + dir * (w / 2 + (r === 1 ? 2.6 : 5.2) * k);
     const dy = (r === 1 ? 2.6 : 4.4) * k;
-    return `<path d="M${x} ${cy - dy} Q${x + dir * 1.8 * k} ${cy} ${x} ${cy + dy}" fill="none" stroke="${INK}" stroke-width="${0.7 * k}" stroke-linecap="round"/>`;
+    return `<path d="M${x} ${cy - dy} Q${x + dir * 1.8 * k} ${cy} ${x} ${cy + dy}" fill="none" stroke="${colour}" stroke-width="${0.7 * k}" stroke-linecap="round"/>`;
   };
   return `${wave(-1, 1)}${wave(-1, 2)}${wave(1, 1)}${wave(1, 2)}
-    <rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${1.6 * k}" fill="#fff" stroke="${INK}" stroke-width="${sw}"/>
-    <rect x="${cx - w / 2 + 1.5 * k}" y="${cy - h / 2 + 2.6 * k}" width="${w - 3 * k}" height="${6.4 * k}" rx="${0.5 * k}" fill="none" stroke="${INK}" stroke-width="${0.3 * k}"/>
-    <text x="${cx}" y="${cy - h / 2 + 6.8 * k}" font-size="${2.9 * k}" font-weight="700" text-anchor="middle" font-family="${FONT}" fill="${INK}">NFC</text>
-    <circle r="${0.5 * k}" cx="${cx}" cy="${cy + h / 2 - 2 * k}" fill="${INK}"/>`;
+    <rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${1.6 * k}" fill="#fff" stroke="${colour}" stroke-width="${sw}"/>
+    <rect x="${cx - w / 2 + 1.5 * k}" y="${cy - h / 2 + 2.6 * k}" width="${w - 3 * k}" height="${6.4 * k}" rx="${0.5 * k}" fill="none" stroke="${colour}" stroke-width="${0.3 * k}"/>
+    <text x="${cx}" y="${cy - h / 2 + 6.8 * k}" font-size="${2.9 * k}" font-weight="700" text-anchor="middle" font-family="${FONT}" fill="${colour}">NFC</text>
+    <circle r="${0.5 * k}" cx="${cx}" cy="${cy + h / 2 - 2 * k}" fill="${colour}"/>`;
 }
 
-function label(x: number, y: number, txt: string, size = 4.4, weight = 600): string {
-  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" fill="${INK}">${txt}</text>`;
+function label(x: number, y: number, txt: string, size = 4.4, weight = 600, fill = INK): string {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" fill="${fill}">${txt}</text>`;
 }
 
 function officialCard(variant: CardVariant, url: string): string {
@@ -201,6 +216,91 @@ function minimalCard(variant: CardVariant, url: string): string {
   return `<rect width="100" height="100" fill="#fff"/>${head}${body}`;
 }
 
+// --- Instagram design -------------------------------------------------------
+
+function instagramGlyph(cx: number, cy: number, size: number): string {
+  const k = size / 24;
+  return `<g transform="translate(${cx - 12 * k} ${cy - 12 * k}) scale(${k})" fill="none" stroke="url(#ig-grad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="5.4"/>
+    <circle cx="12" cy="12" r="4.2"/>
+    <circle cx="17.2" cy="6.8" r="1.15" fill="url(#ig-grad)" stroke="none"/>
+  </g>`;
+}
+
+function qrFrame(x: number, y: number, size: number, stroke: string): string {
+  return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="4.5" fill="none" stroke="${stroke}" stroke-width="0.8"/>`;
+}
+
+function instagramCard(variant: CardVariant, url: string): string {
+  const frame = "url(#ig-grad)";
+  const header = `<defs>${IG_GRADIENT}</defs>
+    <circle cx="90" cy="7" r="25" fill="url(#ig-grad)" opacity="0.12"/>
+    <circle cx="7" cy="94" r="21" fill="url(#ig-grad)" opacity="0.10"/>
+    ${instagramGlyph(50, 15.5, 14)}
+    ${label(50, 29.5, "Síguenos en", 5.2, 600, SLATE)}
+    ${label(50, 39.5, "Instagram", 12, 700, frame)}`;
+  let body: string;
+  if (variant === "hybrid") {
+    body = `${qrFrame(13, 48, 30, frame)}${squareQr(url, 17, 52, 22)}
+      ${label(28, 86.5, "Escanea", 4.4, 600, SLATE)}
+      <line x1="50" y1="50" x2="50" y2="87" stroke="#e5e7eb" stroke-width="0.25"/>
+      ${nfcIcon(70.7, 63.5, 1.35, SLATE)}
+      ${label(70.7, 81.5, "Acerca tu", 4.2, 600, SLATE)}${label(70.7, 86.5, "celular aquí", 4.2, 600, SLATE)}`;
+  } else if (variant === "qr") {
+    body = `${qrFrame(33, 47, 34, frame)}${squareQr(url, 37, 51, 26)}
+      ${label(50, 89.5, "Escanea con tu cámara", 4.4, 600, SLATE)}`;
+  } else {
+    body = `${nfcIcon(50, 63, 1.8, SLATE)}
+      ${label(50, 88, "Acerca tu celular aquí", 4.6, 600, SLATE)}`;
+  }
+  return `<rect width="100" height="100" fill="#fff"/>${header}${body}`;
+}
+
+// --- WhatsApp design --------------------------------------------------------
+
+function whatsappGlyph(cx: number, cy: number, size: number): string {
+  const k = size / 24;
+  return `<g transform="translate(${cx - 12 * k} ${cy - 12 * k}) scale(${k})">
+    <path fill="${WA_GREEN}" d="${WA_GLYPH_PATH}"/>
+  </g>`;
+}
+
+function whatsappCard(variant: CardVariant, url: string): string {
+  const header = `<circle cx="90" cy="7" r="25" fill="${WA_GREEN}" opacity="0.12"/>
+    <circle cx="7" cy="94" r="21" fill="${WA_GREEN}" opacity="0.10"/>
+    ${whatsappGlyph(50, 15.5, 15)}
+    ${label(50, 29.5, "Escríbenos por", 5.2, 600, WA_DARK)}
+    ${label(50, 39.5, "WhatsApp", 12, 700, WA_DARK)}`;
+  let body: string;
+  if (variant === "hybrid") {
+    body = `${qrFrame(13, 48, 30, WA_GREEN)}${squareQr(url, 17, 52, 22)}
+      ${label(28, 86.5, "Escanea", 4.4, 600, WA_DARK)}
+      <line x1="50" y1="50" x2="50" y2="87" stroke="#d1fae5" stroke-width="0.25"/>
+      ${nfcIcon(70.7, 63.5, 1.35, WA_DARK)}
+      ${label(70.7, 81.5, "Acerca tu", 4.2, 600, WA_DARK)}${label(70.7, 86.5, "celular aquí", 4.2, 600, WA_DARK)}`;
+  } else if (variant === "qr") {
+    body = `${qrFrame(33, 47, 34, WA_GREEN)}${squareQr(url, 37, 51, 26)}
+      ${label(50, 89.5, "Escanea con tu cámara", 4.4, 600, WA_DARK)}`;
+  } else {
+    body = `${nfcIcon(50, 63, 1.8, WA_DARK)}
+      ${label(50, 88, "Acerca tu celular aquí", 4.6, 600, WA_DARK)}`;
+  }
+  return `<rect width="100" height="100" fill="#fff"/>${header}${body}`;
+}
+
+function cardFor(design: CardDesign, variant: CardVariant, shortUrl: string): string {
+  switch (design) {
+    case "official":
+      return officialCard(variant, shortUrl);
+    case "minimal":
+      return minimalCard(variant, shortUrl);
+    case "instagram":
+      return instagramCard(variant, shortUrl);
+    case "whatsapp":
+      return whatsappCard(variant, shortUrl);
+  }
+}
+
 /**
  * One review card as an SVG element, 100×100 mm. Fixed Spanish copy only:
  * nothing the caller supplies is printed as text, and the URL only reaches the
@@ -211,9 +311,6 @@ export function renderReviewCard(params: {
   design: CardDesign;
   variant: CardVariant;
 }): string {
-  const inner =
-    params.design === "official"
-      ? officialCard(params.variant, params.shortUrl)
-      : minimalCard(params.variant, params.shortUrl);
+  const inner = cardFor(params.design, params.variant, params.shortUrl);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100mm" height="100mm" style="display:block">${inner}</svg>`;
 }

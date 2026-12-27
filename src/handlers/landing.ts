@@ -3,6 +3,8 @@ import type { AppEnv } from "../types/env";
 import { SUPABASE_JS_SCRIPT } from "./supabase-cdn";
 import { renderReviewCard } from "../cards/render";
 import { BRAND_ICONS, socialMeta } from "./brand-head";
+import { escapeHtml } from "./action-screen";
+import { safeContactHref } from "./redirect";
 
 /**
  * Serves the landing page at `GET /`: what the review cards are, for the owner
@@ -28,6 +30,7 @@ const DESCRIPTION =
 export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
   const signupUrl = originOf(c.req?.url) + "/signup";
   const card = renderReviewCard({ shortUrl: signupUrl, design: "official", variant: "qr" });
+  const contactCta = renderContactCta(c.env);
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -175,6 +178,79 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     .features dt { font-weight: 700; }
     .features dd { color: var(--gris); }
 
+    /* ---- Pricing ---- */
+    .plans {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      align-items: start;
+    }
+    .plan {
+      background: #fff;
+      border: 1px solid var(--linea);
+      border-radius: 10px;
+      padding: 1.75rem;
+    }
+    .plan-featured { border: 2px solid var(--pizarra); }
+    .plan h3 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .plan-price {
+      font-family: var(--serif);
+      font-size: clamp(1.9rem, 3vw, 2.3rem);
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--pizarra);
+    }
+    .plan-price span {
+      font-family: var(--sans);
+      font-size: 1rem;
+      font-weight: 400;
+      color: var(--gris);
+    }
+    .plan-founder {
+      margin-top: 0.75rem;
+      display: inline-block;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      background: #f1f4ef;
+      border: 1px solid var(--linea);
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--pizarra);
+    }
+    .plan-list {
+      list-style: none;
+      margin-top: 1.25rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+    .plan-list li {
+      position: relative;
+      padding-left: 1.25rem;
+      color: var(--tinta);
+    }
+    .plan-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--pizarra);
+      font-weight: 700;
+    }
+    .plan-guarantee {
+      margin-top: 1.25rem;
+      padding: 0.9rem 1rem;
+      border-left: 4px solid var(--estrella);
+      background: #f1f4ef;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.95rem;
+      color: var(--tinta);
+    }
+    .plans-note {
+      margin-top: 1.25rem;
+      color: var(--gris);
+      font-size: 0.98rem;
+    }
+    .plans-note a { font-weight: 600; color: var(--pizarra); }
+
     /* ---- Closing ---- */
     .closing { text-align: left; }
     .closing p { color: var(--gris); }
@@ -185,7 +261,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
       .hero-grid, .diner { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
       .hero-grid { padding: 2rem 0 3.5rem; }
       .diner > div:last-child { order: -1; }
-      .steps, .features { grid-template-columns: minmax(0, 1fr); }
+      .steps, .features, .plans { grid-template-columns: minmax(0, 1fr); }
       section.band { padding: 3.25rem 0; }
     }
 
@@ -310,6 +386,41 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
       </div>
     </section>
 
+    <section class="band" aria-labelledby="planes">
+      <div class="wrap">
+        <h2 id="planes">Planes para tu local</h2>
+        <p class="intro">Con el plan mensual o el kit completo, las tarjetas llegan listas para usar en tu local. No tienes que imprimir nada.</p>
+        <div class="plans">
+          <article class="plan plan-featured">
+            <h3>Plan mensual</h3>
+            <p class="plan-price">$24.900 <span>al mes</span></p>
+            <p class="plan-founder">Precio de fundador: $19.900 al mes para los primeros 3 locales.</p>
+            <ul class="plan-list">
+              <li>2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador</li>
+              <li>Configuración del enlace directo para dejar la reseña en tu ficha de Google</li>
+              <li>Reporte mensual: toques, reseñas nuevas y promedio de estrellas</li>
+              <li>Reposición de tarjetas si se pierden</li>
+              <li>Sin contrato ni permanencia</li>
+            </ul>
+            <p class="plan-guarantee"><strong>Primer mes sin riesgo:</strong> el primer mes se cobra al día 30 solo si tu local recibió más reseñas en Google que el mes anterior. Si no, no pagas nada y retiramos las tarjetas. Desde el segundo mes se paga al inicio de cada mes.</p>
+          </article>
+
+          <article class="plan">
+            <h3>Kit completo</h3>
+            <p class="plan-price">$34.900 <span>pago único</span></p>
+            <ul class="plan-list">
+              <li>2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador</li>
+              <li>Configuración del enlace directo a tu ficha de Google</li>
+              <li>Reporte de los primeros 30 días</li>
+              <li>Reporte mensual opcional: $9.900 al mes</li>
+            </ul>
+          </article>
+        </div>
+        ${contactCta ? `<div class="actions">${contactCta}</div>` : ""}
+        <p class="plans-note">¿Prefieres imprimirlas tú? <a href="/signup">Crea tu cuenta e imprime tus propias tarjetas.</a></p>
+      </div>
+    </section>
+
     <section class="band closing" aria-labelledby="empezar">
       <div class="wrap">
         <h2 id="empezar">Empieza con tu primera hoja de tarjetas</h2>
@@ -373,4 +484,23 @@ function originOf(url: string | undefined): string {
   } catch {
     return "";
   }
+}
+
+const WHATSAPP_PREFILL = "Hola, quiero las tarjetas de reseñas para mi local";
+
+/** Renders the WhatsApp CTA when `WHATSAPP_VENTAS` is a valid E.164 digit string, or falls back to a validated `BILLING_CONTACT` link. */
+function renderContactCta(env: Partial<AppEnv> | undefined): string {
+  const whatsapp = env?.WHATSAPP_VENTAS?.trim() ?? "";
+  if (/^\d{8,15}$/.test(whatsapp)) {
+    const href = `https://wa.me/${whatsapp}?text=${encodeURIComponent(WHATSAPP_PREFILL)}`;
+    return `<a href="${href}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>`;
+  }
+
+  const fallback = safeContactHref(env?.BILLING_CONTACT);
+  if (!fallback) return "";
+
+  const isMailto = fallback.toLowerCase().startsWith("mailto:");
+  const attrs = isMailto ? "" : ' target="_blank" rel="noopener noreferrer"';
+  const label = isMailto ? "Escribir por correo" : "Contactar";
+  return `<a href="${escapeHtml(fallback)}" class="btn btn-primary"${attrs}>${label}</a>`;
 }

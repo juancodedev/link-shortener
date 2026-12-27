@@ -66,6 +66,7 @@
     "SHORT_URL_DOMAIN": "masresenas.cl",
     "ENVIRONMENT": "development",
     "MAX_ACTIVE_LINKS": "500",
-    "BILLING_CONTACT": "mailto:jmunoz@juancode.dev"
+    "BILLING_CONTACT": "mailto:jmunoz@juancode.dev",
+    "WHATSAPP_VENTAS": "<NUMERO_WHATSAPP>"
   }
 }

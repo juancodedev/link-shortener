@@ -7,9 +7,13 @@ import actionScreenSource from "../../src/handlers/action-screen.ts?raw";
 // business (REQ-LP001, rewritten for the reviews service).
 // ---------------------------------------------------------------------------
 
-function mockContext(supabaseUrl = "https://test.supabase.co", url = "https://example.com/") {
+function mockContext(
+  supabaseUrl = "https://test.supabase.co",
+  url = "https://example.com/",
+  extraEnv: Record<string, string | undefined> = {},
+) {
   return {
-    env: { SUPABASE_URL: supabaseUrl, SUPABASE_ANON_KEY: "test-anon-key" },
+    env: { SUPABASE_URL: supabaseUrl, SUPABASE_ANON_KEY: "test-anon-key", ...extraEnv },
     req: { url },
   } as any;
 }
@@ -142,5 +146,110 @@ describe("landingHandler", () => {
 
     expect(footer).toContain('Desarrollado por <a href="https://www.juancode.dev">juancode.dev</a>');
     expect(footer).not.toContain("Hecho con");
+  });
+
+  describe("pricing section", () => {
+    function plansSection(html: string): string {
+      const start = html.indexOf('<section class="band" aria-labelledby="planes">');
+      const end = html.indexOf("</section>", start);
+      return html.slice(start, end);
+    }
+
+    it("renders the plans section with all four CLP prices and ready-to-use copy", async () => {
+      const text = await page();
+      const plans = plansSection(text);
+
+      expect(plans).toContain('<h2 id="planes">Planes para tu local</h2>');
+      expect(plans).toContain("Plan mensual");
+      expect(plans).toContain("Kit completo");
+      expect(plans).toContain("$24.900");
+      expect(plans).toContain("$19.900");
+      expect(plans).toContain("$34.900");
+      expect(plans).toContain("$9.900");
+      expect(plans).toContain("listas para usar");
+      expect(plans).toContain("No tienes que imprimir nada");
+    });
+
+    it("includes the founder price and the risk-free first-month terms", async () => {
+      const plans = plansSection(await page());
+
+      expect(plans).toContain("Precio de fundador: $19.900 al mes para los primeros 3 locales.");
+      expect(plans).toContain(
+        "el primer mes se cobra al día 30 solo si tu local recibió más reseñas en Google que el mes anterior. Si no, no pagas nada y retiramos las tarjetas. Desde el segundo mes se paga al inicio de cada mes.",
+      );
+      expect(plans).toContain("Sin contrato ni permanencia");
+    });
+
+    it("lists the Kit completo contents", async () => {
+      const plans = plansSection(await page());
+
+      expect(plans).toContain("2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador");
+      expect(plans).toContain("Configuración del enlace directo a tu ficha de Google");
+      expect(plans).toContain("Reporte de los primeros 30 días");
+      expect(plans).toContain("Reporte mensual opcional: $9.900 al mes");
+    });
+
+    it("keeps the secondary self-service link to /signup", async () => {
+      const plans = plansSection(await page());
+
+      expect(plans).toContain("¿Prefieres imprimirlas tú?");
+      expect(plans).toContain('<a href="/signup">Crea tu cuenta e imprime tus propias tarjetas.</a>');
+    });
+
+    it("renders the WhatsApp CTA with an encoded message when WHATSAPP_VENTAS is valid", async () => {
+      const plans = plansSection(
+        await page(mockContext("https://test.supabase.co", "https://example.com/", {
+          WHATSAPP_VENTAS: "56912345678",
+          BILLING_CONTACT: "mailto:jmunoz@juancode.dev",
+        })),
+      );
+      const expectedText = encodeURIComponent("Hola, quiero las tarjetas de reseñas para mi local");
+
+      expect(plans).toContain(`href="https://wa.me/56912345678?text=${expectedText}"`);
+      expect(plans).toContain('target="_blank" rel="noopener noreferrer"');
+      expect(plans).toContain("Pedir por WhatsApp");
+      expect(plans).not.toContain("mailto:");
+    });
+
+    it.each([undefined, "", "<NUMERO_WHATSAPP>", "+56 9 1234 5678", "1234567", "1234567890123456"])(
+      "falls back to BILLING_CONTACT when WHATSAPP_VENTAS is %j",
+      async (whatsapp) => {
+        const plans = plansSection(
+          await page(mockContext("https://test.supabase.co", "https://example.com/", {
+            WHATSAPP_VENTAS: whatsapp,
+            BILLING_CONTACT: "mailto:jmunoz@juancode.dev",
+          })),
+        );
+
+        expect(plans).not.toContain("wa.me/");
+        expect(plans).toContain('href="mailto:jmunoz@juancode.dev"');
+        expect(plans).not.toContain("mailto:mailto:");
+      },
+    );
+
+    it("accepts a bare email in BILLING_CONTACT fallback", async () => {
+      const plans = plansSection(
+        await page(mockContext("https://test.supabase.co", "https://example.com/", {
+          BILLING_CONTACT: "ventas@masresenas.cl",
+        })),
+      );
+
+      expect(plans).toContain('href="mailto:ventas@masresenas.cl"');
+    });
+
+    it("omits the contact link when WHATSAPP_VENTAS is invalid and BILLING_CONTACT is missing or unsafe", async () => {
+      for (const billingContact of [undefined, "", "javascript:alert(1)", "mailto:"]) {
+        const plans = plansSection(
+          await page(mockContext("https://test.supabase.co", "https://example.com/", {
+            WHATSAPP_VENTAS: "<NUMERO_WHATSAPP>",
+            BILLING_CONTACT: billingContact,
+          })),
+        );
+
+        expect(plans).not.toContain("wa.me/");
+        expect(plans).not.toContain("mailto:");
+        expect(plans).not.toContain("javascript:");
+      }
+    });
   });
 });

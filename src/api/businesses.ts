@@ -155,17 +155,11 @@ export const createBusiness: Handler<{
       return res.rows[0]!;
     });
 
+    // Same shape as the baseline create response; the report fields belong to
+    // GET /api/businesses (the dashboard reloads the list after creating).
     return c.json(
       {
-        business: {
-          id: row.id,
-          name: row.name,
-          is_active: row.is_active,
-          location_count: 0,
-          report_token: null,
-          review_total: null,
-          review_total_date: null,
-        },
+        business: { id: row.id, name: row.name, is_active: row.is_active, location_count: 0 },
       },
       201,
     );

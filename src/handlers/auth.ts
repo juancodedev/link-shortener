@@ -329,9 +329,9 @@ export const loginHandler: Handler<{ Bindings: AppEnv; Variables: HonoVars }> = 
         msg.className = "message success";
         msg.textContent = "¡Sesión iniciada! Redirigiendo…";
         // Return path, honoured only when it is a card setup page — see
-        // SAFE_NEXT_PATH. Anything else falls back to the default.
+        // SAFE_NEXT_PATH. Anything else falls back to the dashboard.
         const next = new URL(window.location.href).searchParams.get("next");
-        const target = next && /${SAFE_NEXT_PATH.source}/.test(next) ? next : "/";
+        const target = next && /${SAFE_NEXT_PATH.source}/.test(next) ? next : "/dashboard";
         setTimeout(() => { window.location.href = target; }, 1000);
       } catch (err) {
         msg.className = "message error";

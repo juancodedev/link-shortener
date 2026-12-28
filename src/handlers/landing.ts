@@ -1,17 +1,17 @@
 import type { Handler } from "hono";
 import type { AppEnv } from "../types/env";
-import { SUPABASE_JS_SCRIPT } from "./supabase-cdn";
 import { renderReviewCard } from "../cards/render";
 import { BRAND_ICONS, socialMeta } from "./brand-head";
 import { escapeHtml } from "./action-screen";
 import { safeContactHref } from "./redirect";
 
 /**
- * Serves the landing page at `GET /`: what the review cards are, for the owner
- * of a local business who has never seen them.
+ * Serves the public landing page at `GET /`: the done-for-you NFC + QR review
+ * cards offer for local business owners.
  *
  * - The hero is a real card, drawn by the same renderer the print sheet uses
- *   (src/cards/render.ts); its QR opens /signup on this host.
+ *   (src/cards/render.ts); its QR opens the site root on this host, falling
+ *   back to `https://masresenas.cl/` when the request URL is unknown.
  * - "Lo que ve tu cliente" repeats the action screen's labels verbatim
  *   (src/handlers/action-screen.ts), so the page never promises a screen the
  *   diner will not see.
@@ -19,18 +19,21 @@ import { safeContactHref } from "./redirect";
  *   the Google button, whatever they rated. Do not rewrite it into "protect
  *   your rating": routing unhappy diners away from Google is review gating,
  *   which Google prohibits, and the product deliberately does not do it.
- * - Inline CSS and system fonts only: no external stylesheet. The one external
- *   script is the Supabase client, which swaps the guest view for the
- *   signed-in one.
+ * - Inline CSS and system fonts only: no external stylesheet and no script tags.
  */
 const TITLE = "Tarjetas de reseñas con QR para tu local — Más Reseñas";
 const DESCRIPTION =
-  "Una tarjeta con QR en cada mesa. Tu cliente califica su visita y elige: publicar su reseña en Google o escribirte directo.";
+  "Tarjetas NFC con QR y una placa para tu mostrador. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo.";
 
 export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
-  const signupUrl = originOf(c.req?.url) + "/signup";
-  const card = renderReviewCard({ shortUrl: signupUrl, design: "official", variant: "qr" });
+  const origin = originOf(c.req?.url);
+  const cardUrl = origin ? `${origin}/` : "https://masresenas.cl/";
+  const card = renderReviewCard({ shortUrl: cardUrl, design: "official", variant: "qr" });
   const contactCta = renderContactCta(c.env);
+  const heroActions = contactCta
+    ? `${contactCta}\n            <a href="#planes" class="btn btn-ghost">Ver planes</a>`
+    : `<a href="#planes" class="btn btn-primary">Ver planes</a>`;
+  const closingCta = contactCta || `<a href="#planes" class="btn btn-dark">Ver planes</a>`;
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -40,7 +43,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
   <title>${TITLE}</title>
   <meta name="description" content="${DESCRIPTION}">
   ${BRAND_ICONS}
-  ${socialMeta({ origin: originOf(c.req?.url), path: "/", title: TITLE, description: DESCRIPTION })}
+  ${socialMeta({ origin, path: "/", title: TITLE, description: DESCRIPTION })}
   <style>
     :root {
       --pizarra: #1f3b34;
@@ -98,8 +101,6 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     .hero { background: var(--pizarra); color: var(--sobre-pizarra); }
     .topline { display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 0; }
     .brand { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; color: var(--papel); text-decoration: none; }
-    .topline a.login { font-weight: 600; text-decoration: none; }
-    .topline a.login:hover { text-decoration: underline; }
     .hero-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
@@ -109,7 +110,6 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     }
     .hero h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); color: var(--papel); max-width: 14ch; }
     .hero .lead { font-size: 1.2rem; margin-top: 1.25rem; max-width: 46ch; }
-    .hero .note { margin-top: 1rem; font-size: 0.95rem; opacity: 0.85; }
     .table-card { justify-self: center; width: min(340px, 80vw); }
     .table-card .paper {
       aspect-ratio: 1;
@@ -173,7 +173,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     .fair .rule { font-family: var(--serif); font-size: clamp(1.3rem, 2.4vw, 1.65rem); line-height: 1.35; max-width: 34ch; margin-bottom: 1.25rem; }
     .fair p + p { margin-top: 0.9rem; }
 
-    /* ---- Dashboard ---- */
+    /* ---- Monthly report ---- */
     .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 3rem; }
     .features dt { font-weight: 700; }
     .features dd { color: var(--gris); }
@@ -244,12 +244,6 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
       font-size: 0.95rem;
       color: var(--tinta);
     }
-    .plans-note {
-      margin-top: 1.25rem;
-      color: var(--gris);
-      font-size: 0.98rem;
-    }
-    .plans-note a { font-weight: 600; color: var(--pizarra); }
 
     /* ---- Closing ---- */
     .closing { text-align: left; }
@@ -275,34 +269,19 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     <div class="wrap">
       <div class="topline">
         <a class="brand" href="/">Más Reseñas</a>
-        <a class="login" href="/login">Iniciar sesión</a>
       </div>
       <div class="hero-grid">
         <div>
           <h1>Las reseñas se piden en la mesa.</h1>
-          <p class="lead">Una tarjeta con QR en cada mesa o mostrador. Tu cliente la escanea, califica su visita y elige: publicar su reseña en Google o escribirte directo a ti.</p>
-
-          <!-- Logged-out state -->
-          <div id="guest-view">
-            <div class="actions">
-              <a href="/signup" class="btn btn-primary">Crear cuenta</a>
-              <a href="/login" class="btn btn-ghost">Iniciar sesión</a>
-            </div>
-          </div>
-
-          <!-- Logged-in state (hidden by default, shown by JS) -->
-          <div id="user-view" style="display:none;">
-            <p class="note" id="user-greeting"></p>
-            <div class="actions">
-              <a href="/dashboard" class="btn btn-primary">Ir al panel</a>
-              <button id="logout-btn" class="btn btn-ghost">Cerrar sesión</button>
-            </div>
+          <p class="lead">Tarjetas NFC con QR y una placa para tu mostrador. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo a ti.</p>
+          <div class="actions">
+            ${heroActions}
           </div>
         </div>
 
         <figure class="table-card">
           <div class="paper">${card}</div>
-          <figcaption>Así se ve impresa, a 10 × 10 cm. Su QR abre el registro.</figcaption>
+          <figcaption>Así llega a tu mostrador. Tu cliente acerca el celular o escanea el QR y llega a la pantalla de reseña.</figcaption>
         </figure>
       </div>
     </div>
@@ -315,16 +294,16 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
         <p class="intro">Tres pasos, y el segundo lo da tu cliente.</p>
         <ol class="steps">
           <li>
-            <h3>Imprimes tus tarjetas</h3>
-            <p>Eliges el diseño y la hoja, y las imprimes tú mismo a 10 × 10 cm, con guías para recortar.</p>
+            <h3>Te las llevamos armadas</h3>
+            <p>Dos tarjetas NFC con QR personalizadas con el nombre de tu local y una placa para el mostrador. Llegan configuradas y listas para usar.</p>
           </li>
           <li>
-            <h3>Tu cliente escanea</h3>
-            <p>Ve el nombre de tu local, cinco estrellas y dos botones. No descarga nada ni crea una cuenta.</p>
+            <h3>Tu cliente acerca el celular</h3>
+            <p>O escanea el QR. Ve el nombre de tu local, cinco estrellas y dos botones. No descarga nada ni crea una cuenta.</p>
           </li>
           <li>
-            <h3>Tú ves qué pasó</h3>
-            <p>Cada escaneo, calificación y comentario llega a tu panel, separado por local y sucursal.</p>
+            <h3>Recibes tu reporte mensual</h3>
+            <p>Cada mes te llega un resumen con los toques, las reseñas nuevas y el promedio de estrellas de tu local.</p>
           </li>
         </ol>
       </div>
@@ -343,7 +322,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
         <div>
           <h2 id="cliente">Lo que ve tu cliente</h2>
           <p>Una sola pantalla, en su celular, con el nombre de tu local. Las estrellas son opcionales y quedan registradas para ti.</p>
-          <p style="margin-top:0.9rem">Si elige Google, llega directo a escribir su reseña en tu perfil. Si prefiere hablarte a ti, te deja un mensaje y, si quiere, su teléfono o correo para que lo contactes.</p>
+          <p style="margin-top:0.9rem">Si elige Google, llega directo a escribir su reseña en tu perfil. Si prefiere hablarte a ti, te deja un mensaje privado que no se publica en Google.</p>
         </div>
       </div>
     </section>
@@ -357,30 +336,30 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
       </div>
     </section>
 
-    <section class="band" aria-labelledby="panel">
+    <section class="band" aria-labelledby="reporte">
       <div class="wrap">
-        <h2 id="panel">Lo que tienes en tu panel</h2>
-        <p class="intro">Para decidir con datos de tu propio local, no con intuición.</p>
+        <h2 id="reporte">Lo que recibes cada mes</h2>
+        <p class="intro">Un resumen simple, sin tableros que aprender.</p>
         <dl class="features">
           <div>
-            <dt>Satisfacción</dt>
-            <dd>El promedio de estrellas de quienes calificaron, y cuántos lo hicieron.</dd>
+            <dt>Toques y escaneos</dt>
+            <dd>Cuántas veces acercaron el celular o escanearon el QR en tu mostrador.</dd>
           </div>
           <div>
-            <dt>Horas de más movimiento</dt>
-            <dd>Los escaneos por hora del día, para saber cuándo pasa tu gente.</dd>
+            <dt>Reseñas nuevas</dt>
+            <dd>Cuántas reseñas nuevas sumó tu ficha de Google en el mes.</dd>
           </div>
           <div>
-            <dt>Comentarios privados</dt>
-            <dd>Cada mensaje con su contacto, filtrable por local y sucursal, y exportable a CSV.</dd>
+            <dt>Promedio de estrellas</dt>
+            <dd>Cómo van las calificaciones de quienes visitaron tu local.</dd>
           </div>
           <div>
-            <dt>Locales y sucursales</dt>
-            <dd>Cada tarjeta pertenece a una sucursal, así sabes de dónde viene cada opinión.</dd>
+            <dt>Comparación con el mes anterior</dt>
+            <dd>Para que veas si las tarjetas están funcionando.</dd>
           </div>
           <div>
-            <dt>Cambios sin reimprimir</dt>
-            <dd>El QR apunta a tu enlace, no a Google directo: si cambia tu perfil, cambias el destino y la tarjeta impresa sigue sirviendo.</dd>
+            <dt>Sin entrar a ninguna parte</dt>
+            <dd>El reporte te llega cada mes, listo para leer.</dd>
           </div>
         </dl>
       </div>
@@ -417,16 +396,15 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
           </article>
         </div>
         ${contactCta ? `<div class="actions">${contactCta}</div>` : ""}
-        <p class="plans-note">¿Prefieres imprimirlas tú? <a href="/signup">Crea tu cuenta e imprime tus propias tarjetas.</a></p>
       </div>
     </section>
 
     <section class="band closing" aria-labelledby="empezar">
       <div class="wrap">
-        <h2 id="empezar">Empieza con tu primera hoja de tarjetas</h2>
-        <p>Creas tu cuenta e imprimes tus tarjetas. Al dejar cada una en su mesa, le asignas el enlace de reseñas de Google de tu local, y puedes cambiarlo cuando quieras.</p>
+        <h2 id="empezar">Parte con tu primer mes sin riesgo</h2>
+        <p>Te llevamos las tarjetas armadas a tu local y partes con el primer mes sin riesgo. Sin contrato ni permanencia.</p>
         <div class="actions">
-          <a href="/signup" class="btn btn-dark">Crear cuenta</a>
+          ${closingCta}
         </div>
       </div>
     </section>
@@ -435,39 +413,6 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
   <footer>
     <div class="wrap">Más Reseñas. Desarrollado por <a href="https://www.juancode.dev">juancode.dev</a>.</div>
   </footer>
-
-  ${SUPABASE_JS_SCRIPT}
-  <script>
-    (async () => {
-      if (!window.supabase) return;
-      var sb = window.supabase.createClient("${c.env.SUPABASE_URL}", "${c.env.SUPABASE_ANON_KEY}");
-
-      const { data: { session } } = await sb.auth.getSession();
-      const guestView = document.getElementById("guest-view");
-      const userView = document.getElementById("user-view");
-      const greeting = document.getElementById("user-greeting");
-
-      if (session?.user) {
-        guestView.style.display = "none";
-        userView.style.display = "";
-        greeting.textContent = "Sesión iniciada como " + (session.user.email || "tu cuenta") + ".";
-
-        document.getElementById("logout-btn").addEventListener("click", async () => {
-          await sb.auth.signOut();
-          window.location.reload();
-        });
-      }
-
-      // Listen for auth changes (login from other tab, etc.)
-      sb.auth.onAuthStateChange((event, session) => {
-        if (event === "SIGNED_IN" && session) {
-          window.location.reload();
-        } else if (event === "SIGNED_OUT") {
-          window.location.reload();
-        }
-      });
-    })();
-  </script>
 </body>
 </html>`;
 
@@ -477,7 +422,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
   });
 };
 
-/** The page's own origin, so the hero card's QR opens /signup on this host; empty if the URL is unknown. */
+/** The page's own origin, so the hero card's QR opens the site root on this host; empty if the URL is unknown. */
 function originOf(url: string | undefined): string {
   try {
     return url ? new URL(url).origin : "";

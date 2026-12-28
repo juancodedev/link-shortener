@@ -55,7 +55,7 @@ describe("brand icons and link preview", () => {
     expect(html).toContain('<meta property="og:image:height" content="630">');
     expect(html).toContain('<meta property="og:locale" content="es_CL">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
-    expect(html).toMatch(/<meta property="og:description" content="Una tarjeta con QR en cada mesa\./);
+    expect(html).toMatch(/<meta property="og:description" content="Tarjetas NFC con QR y una placa para tu mostrador\./);
   });
 
   it.each([

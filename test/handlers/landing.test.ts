@@ -54,28 +54,68 @@ describe("landingHandler", () => {
     expect(text).toContain("publicar su reseña en Google o escribirte directo a ti");
   });
 
-  it("offers sign-up and login to a visitor", async () => {
-    const text = await page();
-    const guest = text.slice(text.indexOf('id="guest-view"'), text.indexOf('id="user-view"'));
-
-    expect(guest).toContain('<a href="/signup" class="btn btn-primary">Crear cuenta</a>');
-    expect(guest).toContain('<a href="/login" class="btn btn-ghost">Iniciar sesión</a>');
-  });
-
-  it("keeps a hidden signed-in view with the dashboard and logout", async () => {
+  it("does not expose any signup, login, dashboard, script, or self-service print UI", async () => {
     const text = await page();
 
-    expect(text).toContain('<div id="user-view" style="display:none;">');
-    expect(text).toContain('<a href="/dashboard" class="btn btn-primary">Ir al panel</a>');
-    expect(text).toContain('id="logout-btn"');
+    for (const forbidden of [
+      "/signup",
+      "/login",
+      "/dashboard",
+      "Crear cuenta",
+      "Iniciar sesión",
+      'id="guest-view"',
+      'id="user-view"',
+      "<script",
+      "sb.auth",
+      "Imprimes tus tarjetas",
+      "Lo que tienes en tu panel",
+      "Empieza con tu primera hoja",
+      "¿Prefieres imprimirlas tú?",
+      "10 × 10",
+    ]) {
+      expect(text).not.toContain(forbidden);
+    }
   });
 
-  it("shows a real review card whose QR opens sign-up on this host", async () => {
+  it("renders hero CTAs for WhatsApp, mailto fallback, or Ver planes alone", async () => {
+    function hero(html: string): string {
+      const start = html.indexOf('<header class="hero">');
+      return html.slice(start, html.indexOf("</header>", start));
+    }
+
+    const expectedText = encodeURIComponent("Hola, quiero las tarjetas de reseñas para mi local");
+    const withWhatsapp = hero(
+      await page(mockContext("https://test.supabase.co", "https://example.com/", {
+        WHATSAPP_VENTAS: "56912345678",
+        BILLING_CONTACT: "mailto:jmunoz@juancode.dev",
+      })),
+    );
+    expect(withWhatsapp).toContain(`href="https://wa.me/56912345678?text=${expectedText}"`);
+    expect(withWhatsapp).toContain('<a href="#planes" class="btn btn-ghost">Ver planes</a>');
+
+    const withFallback = hero(
+      await page(mockContext("https://test.supabase.co", "https://example.com/", {
+        WHATSAPP_VENTAS: "<NUMERO_WHATSAPP>",
+        BILLING_CONTACT: "mailto:jmunoz@juancode.dev",
+      })),
+    );
+    expect(withFallback).not.toContain("wa.me/");
+    expect(withFallback).toContain('href="mailto:jmunoz@juancode.dev"');
+    expect(withFallback).toContain('<a href="#planes" class="btn btn-ghost">Ver planes</a>');
+
+    const withNeither = hero(await page());
+    expect(withNeither).not.toContain("wa.me/");
+    expect(withNeither).not.toContain("mailto:");
+    expect(withNeither).toContain('<a href="#planes" class="btn btn-primary">Ver planes</a>');
+  });
+
+  it("shows a real review card whose QR opens the site root on this host", async () => {
     const text = await page(mockContext("https://test.supabase.co", "https://reviews.example.com/?x=1"));
     const figure = text.slice(text.indexOf('<figure class="table-card">'), text.indexOf("</figure>"));
 
     expect(figure).toContain('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"');
     expect(figure).toContain("Escanea con tu cámara");
+    expect(figure).toContain("Así llega a tu mostrador. Tu cliente acerca el celular o escanea el QR y llega a la pantalla de reseña.");
     // The QR is a path, so the URL itself is not in the markup.
     expect(figure).not.toContain("reviews.example.com");
   });
@@ -92,9 +132,9 @@ describe("landingHandler", () => {
     const steps = text.slice(text.indexOf('<ol class="steps">'), text.indexOf("</ol>"));
 
     expect([...steps.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1])).toEqual([
-      "Imprimes tus tarjetas",
-      "Tu cliente escanea",
-      "Tú ves qué pasó",
+      "Te las llevamos armadas",
+      "Tu cliente acerca el celular",
+      "Recibes tu reporte mensual",
     ]);
   });
 
@@ -107,6 +147,7 @@ describe("landingHandler", () => {
       expect(text).toContain(label);
       expect(actionScreenSource).toContain(label);
     }
+    expect(text).toContain("Si prefiere hablarte a ti, te deja un mensaje privado que no se publica en Google.");
   });
 
   it("states that every diner sees the Google button, and never promises to filter reviews", async () => {
@@ -117,21 +158,40 @@ describe("landingHandler", () => {
     expect(text).not.toMatch(/protege tu (reputación|calificación)|evita (las )?malas reseñas|solo (a )?los clientes felices/i);
   });
 
-  it("loads only the Supabase browser client as an external script, and no external stylesheet", async () => {
+  it("describes the monthly report with all five items", async () => {
+    const text = await page();
+    const start = text.indexOf('<section class="band" aria-labelledby="reporte">');
+    const reporte = text.slice(start, text.indexOf("</section>", start));
+
+    expect(reporte).toContain('<h2 id="reporte">Lo que recibes cada mes</h2>');
+    expect(reporte).toContain("Un resumen simple, sin tableros que aprender.");
+    for (const title of [
+      "Toques y escaneos",
+      "Reseñas nuevas",
+      "Promedio de estrellas",
+      "Comparación con el mes anterior",
+      "Sin entrar a ninguna parte",
+    ]) {
+      expect(reporte).toContain(`<dt>${title}</dt>`);
+    }
+  });
+
+  it("closes with the risk-free first-month pitch", async () => {
+    const text = await page();
+    const start = text.indexOf('<section class="band closing" aria-labelledby="empezar">');
+    const closing = text.slice(start, text.indexOf("</section>", start));
+
+    expect(closing).toContain("Parte con tu primer mes sin riesgo");
+    expect(closing).toContain("Sin contrato ni permanencia.");
+    expect(closing).toContain('href="#planes"');
+  });
+
+  it("loads no external scripts or stylesheets", async () => {
     const text = await page();
     const externalScripts = [...text.matchAll(/<script[^>]*\ssrc="([^"]+)"/gi)].map((m) => m[1]);
 
-    expect(externalScripts).toEqual(["https://unpkg.com/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"]);
+    expect(externalScripts).toEqual([]);
     expect(text).not.toMatch(/<link[^>]*stylesheet[^>]*href="https?:\/\//i);
-  });
-
-  it("bootstraps the signed-in view from the Supabase session", async () => {
-    const text = await page();
-
-    expect(text).toContain("sb.auth.getSession()");
-    expect(text).toContain("sb.auth.onAuthStateChange");
-    expect(text).toContain("https://test.supabase.co");
-    expect(text).toContain('"Sesión iniciada como "');
   });
 
   it("respects reduced motion for the card's entrance", async () => {
@@ -187,13 +247,6 @@ describe("landingHandler", () => {
       expect(plans).toContain("Configuración del enlace directo a tu ficha de Google");
       expect(plans).toContain("Reporte de los primeros 30 días");
       expect(plans).toContain("Reporte mensual opcional: $9.900 al mes");
-    });
-
-    it("keeps the secondary self-service link to /signup", async () => {
-      const plans = plansSection(await page());
-
-      expect(plans).toContain("¿Prefieres imprimirlas tú?");
-      expect(plans).toContain('<a href="/signup">Crea tu cuenta e imprime tus propias tarjetas.</a>');
     });
 
     it("renders the WhatsApp CTA with an encoded message when WHATSAPP_VENTAS is valid", async () => {

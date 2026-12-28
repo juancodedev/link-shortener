@@ -13,6 +13,7 @@ import { signupHandler, loginHandler, resetPasswordHandler, authCallbackHandler 
 import { dashboardHandler } from "./handlers/dashboard";
 import { setupHandler } from "./handlers/setup";
 import { gateHandler } from "./handlers/gate";
+import { reportHandler } from "./handlers/report";
 import {
   createLink,
   listLinks,
@@ -130,6 +131,12 @@ export function createApp(_env: AppEnv): Hono<{ Bindings: AppEnv; Variables: Hon
   // be shadowed by `/:code`, but it is registered here with the other pages
   // all the same.
   app.get("/setup/:code", setupHandler);
+
+  // The client-facing monthly report. Public by opaque token, read-only,
+  // aggregate-only; the token is created/rotated/removed from the dashboard
+  // (src/api/business-report.ts). Two segments, so it cannot collide with the
+  // flat single-segment short links below.
+  app.get("/informe/:token", reportHandler);
 
   // -----------------------------------------------------------------------
   // API routes (authenticated)

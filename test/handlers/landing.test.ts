@@ -71,7 +71,9 @@ describe("landingHandler", () => {
       "Lo que tienes en tu panel",
       "Empieza con tu primera hoja",
       "¿Prefieres imprimirlas tú?",
-      "10 × 10",
+      "personalizadas con el nombre de tu local",
+      "imprimes tú mismo",
+      "una placa para el mostrador",
     ]) {
       expect(text).not.toContain(forbidden);
     }
@@ -243,7 +245,7 @@ describe("landingHandler", () => {
     it("lists the Kit completo contents", async () => {
       const plans = plansSection(await page());
 
-      expect(plans).toContain("2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador");
+      expect(plans).toContain("2 placas NFC de 10 × 10 cm en acrílico, con QR, configuradas para tu local");
       expect(plans).toContain("Configuración del enlace directo a tu ficha de Google");
       expect(plans).toContain("Reporte de los primeros 30 días");
       expect(plans).toContain("Reporte mensual opcional: $9.900 al mes");

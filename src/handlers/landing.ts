@@ -23,7 +23,7 @@ import { safeContactHref } from "./redirect";
  */
 const TITLE = "Tarjetas de reseñas con QR para tu local — Más Reseñas";
 const DESCRIPTION =
-  "Tarjetas NFC con QR y una placa para tu mostrador. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo.";
+  "Dos placas NFC de 10 × 10 cm en acrílico, con QR. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo.";
 
 export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
   const origin = originOf(c.req?.url);
@@ -273,7 +273,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
       <div class="hero-grid">
         <div>
           <h1>Las reseñas se piden en la mesa.</h1>
-          <p class="lead">Tarjetas NFC con QR y una placa para tu mostrador. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo a ti.</p>
+          <p class="lead">Dos placas NFC de 10 × 10 cm en acrílico, con QR. Tu cliente acerca el celular o escanea el código, califica su visita y elige: publicar su reseña en Google o escribirte directo a ti.</p>
           <div class="actions">
             ${heroActions}
           </div>
@@ -295,7 +295,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
         <ol class="steps">
           <li>
             <h3>Te las llevamos armadas</h3>
-            <p>Dos tarjetas NFC con QR personalizadas con el nombre de tu local y una placa para el mostrador. Llegan configuradas y listas para usar.</p>
+            <p>Dos placas NFC de 10 × 10 cm en acrílico, con QR. Llegan configuradas con el enlace de tu local y listas para usar.</p>
           </li>
           <li>
             <h3>Tu cliente acerca el celular</h3>
@@ -355,7 +355,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
           </div>
           <div>
             <dt>Comparación con el mes anterior</dt>
-            <dd>Para que veas si las tarjetas están funcionando.</dd>
+            <dd>Para que veas si las placas están funcionando.</dd>
           </div>
           <div>
             <dt>Sin entrar a ninguna parte</dt>
@@ -368,17 +368,17 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     <section class="band" aria-labelledby="planes">
       <div class="wrap">
         <h2 id="planes">Planes para tu local</h2>
-        <p class="intro">Con el plan mensual o el kit completo, las tarjetas llegan listas para usar en tu local. No tienes que imprimir nada.</p>
+        <p class="intro">Con el plan mensual o el kit completo, las placas llegan listas para usar en tu local. No tienes que imprimir nada.</p>
         <div class="plans">
           <article class="plan plan-featured">
             <h3>Plan mensual</h3>
             <p class="plan-price">$24.900 <span>al mes</span></p>
             <p class="plan-founder">Precio de fundador: $19.900 al mes para los primeros 3 locales.</p>
             <ul class="plan-list">
-              <li>2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador</li>
+              <li>2 placas NFC de 10 × 10 cm en acrílico, con QR, configuradas para tu local</li>
               <li>Configuración del enlace directo para dejar la reseña en tu ficha de Google</li>
               <li>Reporte mensual: toques, reseñas nuevas y promedio de estrellas</li>
-              <li>Reposición de tarjetas si se pierden</li>
+              <li>Reposición de placas si se pierden</li>
               <li>Sin contrato ni permanencia</li>
             </ul>
             <p class="plan-guarantee"><strong>Primer mes sin riesgo:</strong> el primer mes se cobra al día 30 solo si tu local recibió más reseñas en Google que el mes anterior. Si no, no pagas nada y retiramos las tarjetas. Desde el segundo mes se paga al inicio de cada mes.</p>
@@ -388,7 +388,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
             <h3>Kit completo</h3>
             <p class="plan-price">$34.900 <span>pago único</span></p>
             <ul class="plan-list">
-              <li>2 tarjetas NFC personalizadas con el nombre de tu local y una placa para el mostrador</li>
+              <li>2 placas NFC de 10 × 10 cm en acrílico, con QR, configuradas para tu local</li>
               <li>Configuración del enlace directo a tu ficha de Google</li>
               <li>Reporte de los primeros 30 días</li>
               <li>Reporte mensual opcional: $9.900 al mes</li>
@@ -402,7 +402,7 @@ export const landingHandler: Handler<{ Bindings: AppEnv }> = (c) => {
     <section class="band closing" aria-labelledby="empezar">
       <div class="wrap">
         <h2 id="empezar">Parte con tu primer mes sin riesgo</h2>
-        <p>Te llevamos las tarjetas armadas a tu local y partes con el primer mes sin riesgo. Sin contrato ni permanencia.</p>
+        <p>Te llevamos las placas armadas a tu local y partes con el primer mes sin riesgo. Sin contrato ni permanencia.</p>
         <div class="actions">
           ${closingCta}
         </div>

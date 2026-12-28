@@ -75,6 +75,17 @@ describe("GET /api/links/:id/card.svg", () => {
 
     await expect(linkCardSvg(mockContext({}) as any, vi.fn())).rejects.toThrow(NotFoundError);
   });
+
+  it.each(["instagram", "whatsapp"] as const)("renders the %s design for the link's short URL", async (design) => {
+    mockDb([{ short_code: "Kp2mZrQ" }]);
+
+    const res = (await linkCardSvg(mockContext({ design, variant: "qr" }) as any, vi.fn())) as Response;
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(
+      renderReviewCard({ shortUrl: "https://masresenas.cl/Kp2mZrQ", design, variant: "qr" }),
+    );
+  });
 });
 
 // GET /api/cards/nfc.svg: the NFC-only card carries no link, so it needs none.

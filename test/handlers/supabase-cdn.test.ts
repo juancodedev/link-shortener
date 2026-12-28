@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
 import { SUPABASE_JS_SCRIPT, SUPABASE_JS_URL } from "../../src/handlers/supabase-cdn";
-import { landingHandler } from "../../src/handlers/landing";
+import { loginHandler } from "../../src/handlers/auth";
 import authSource from "../../src/handlers/auth.ts?raw";
 import landingSource from "../../src/handlers/landing.ts?raw";
 import setupSource from "../../src/handlers/setup.ts?raw";
@@ -34,13 +34,13 @@ describe("the Supabase client on the server-rendered pages", () => {
     }
   });
 
-  it("serves the pinned tag on the landing page", async () => {
+  it("serves the pinned tag on the login page", async () => {
     const html = await (
-      await landingHandler({
+      await loginHandler({
         env: { SUPABASE_URL: "https://test.supabase.co", SUPABASE_ANON_KEY: "k" },
-        req: {},
+        req: { url: "https://masresenas.cl/login" },
         html: (body: string) => new Response(body, { headers: { "Content-Type": "text/html" } }),
-      } as any)
+      } as any, async () => {})
     ).text();
 
     expect(html).toContain(SUPABASE_JS_SCRIPT);

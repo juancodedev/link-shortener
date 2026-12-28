@@ -2,6 +2,7 @@ import { useState } from "react";
 import { loadBranches, useBranches, type Branch, type Business } from "../branches/store";
 import { reloadLinks } from "../links/reload";
 import { api } from "../api";
+import { spanishShortDate } from "../format";
 
 /**
  * THE BUSINESSES SECTION (dashboard-react T5): businesses and branches.
@@ -21,7 +22,7 @@ import { api } from "../api";
  * Names are typed by a person, so they are JSX text, never markup.
  */
 
-type Message = { kind: "" | "error"; text: string };
+type Message = { kind: "" | "error" | "success"; text: string };
 
 /** Reloads everything that shows a business or branch name. */
 function refreshOwnership() {
@@ -103,6 +104,52 @@ export function BusinessesSection() {
         fail("No se pudo actualizar la sucursal."),
       );
     },
+    createReportLink: (businessId) => {
+      void write("POST", "/api/businesses/" + encodeURIComponent(businessId) + "/report-link", {}, (server) =>
+        fail(server || "No se pudo crear el link del informe."),
+      );
+    },
+    rotateReportLink: (businessId) => {
+      void write(
+        "POST",
+        "/api/businesses/" + encodeURIComponent(businessId) + "/report-link",
+        { rotate: true },
+        (server) => fail(server || "No se pudo rotar el link del informe."),
+      );
+    },
+    removeReportLink: (businessId) => {
+      void write(
+        "DELETE",
+        "/api/businesses/" + encodeURIComponent(businessId) + "/report-link",
+        undefined,
+        (server) => fail(server || "No se pudo quitar el link del informe."),
+      );
+    },
+    saveReviewTotal: (businessId, raw) => {
+      const trimmed = raw.trim();
+      const total = Number(trimmed);
+      if (trimmed === "" || !Number.isInteger(total) || total < 0) {
+        fail("Ingresa un total de reseñas válido.");
+        return;
+      }
+      void write(
+        "POST",
+        "/api/businesses/" + encodeURIComponent(businessId) + "/review-counts",
+        { total },
+        (server) => fail(server || "No se pudo guardar el total de reseñas."),
+      );
+    },
+    copyReportLink: (url) => {
+      void (async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+          await navigator.clipboard.writeText(url);
+          setMsg({ kind: "success", text: "Link copiado." });
+        } catch {
+          fail("No se pudo copiar el link.");
+        }
+      })();
+    },
   };
 
   return (
@@ -139,6 +186,11 @@ type CardActions = {
   moveBranch: (locationId: string, value: string) => void;
   setBusinessActive: (businessId: string, isActive: boolean) => void;
   setBranchActive: (locationId: string, isActive: boolean) => void;
+  createReportLink: (businessId: string) => void;
+  rotateReportLink: (businessId: string) => void;
+  removeReportLink: (businessId: string) => void;
+  saveReviewTotal: (businessId: string, raw: string) => void;
+  copyReportLink: (url: string) => void;
 };
 
 const InactiveNote = () => <span className="field-note">Inactivo</span>;
@@ -212,6 +264,87 @@ function BusinessGroup({ business: b, own, active, actions }: { business: Busine
         <button type="button" className="btn-sm btn-outline" onClick={() => actions.addBranch(b.id, branchName)}>
           Agregar
         </button>
+      </div>
+      <ReportControls business={b} actions={actions} />
+    </div>
+  );
+}
+
+/**
+ * The client-facing report link and the monthly Google review reading, per
+ * local.
+ *
+ * The link URL is built from `window.location.origin` so the operator copies
+ * the live host (local dev or production), never a baked-in domain. The review
+ * field starts empty on purpose: the last reading is shown beside it, and the
+ * operator types the total Google Maps shows today.
+ */
+function ReportControls({ business: b, actions }: { business: Business; actions: CardActions }) {
+  const [reviewTotal, setReviewTotal] = useState("");
+  const token = b.report_token ?? null;
+  const url = token ? `${window.location.origin}/informe/${encodeURIComponent(token)}` : null;
+  const hasReading =
+    typeof b.review_total === "number" &&
+    typeof b.review_total_date === "string" &&
+    b.review_total_date !== "";
+
+  return (
+    <div className="biz-report">
+      <div>
+        <span className="biz-report-label">Informe para el cliente</span>
+        {token && url ? (
+          <div className="field-row">
+            <input
+              type="text"
+              readOnly
+              id={`report-url-${b.id}`}
+              value={url}
+              onFocus={(e) => e.target.select()}
+            />
+            <button type="button" className="btn-sm btn-outline" onClick={() => actions.copyReportLink(url)}>
+              Copiar
+            </button>
+            <a className="btn-sm btn-outline" href={url} target="_blank" rel="noopener noreferrer">
+              Abrir
+            </a>
+            <button type="button" className="btn-sm btn-outline" onClick={() => actions.rotateReportLink(b.id)}>
+              Rotar
+            </button>
+            <button type="button" className="btn-sm btn-danger" onClick={() => actions.removeReportLink(b.id)}>
+              Quitar
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn-sm btn-outline" onClick={() => actions.createReportLink(b.id)}>
+            Crear link
+          </button>
+        )}
+      </div>
+      <div>
+        <label htmlFor={`review-total-${b.id}`}>Reseñas en Google</label>
+        <div className="field-row">
+          <input
+            type="number"
+            id={`review-total-${b.id}`}
+            min={0}
+            step={1}
+            placeholder="Total que muestra Google Maps"
+            value={reviewTotal}
+            onChange={(e) => setReviewTotal(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn-sm btn-outline"
+            onClick={() => actions.saveReviewTotal(b.id, reviewTotal)}
+          >
+            Guardar
+          </button>
+        </div>
+        <div className="field-note">
+          {hasReading
+            ? `Última lectura: ${b.review_total} al ${spanishShortDate(b.review_total_date!)}.`
+            : "Aún no hay una lectura registrada."}
+        </div>
       </div>
     </div>
   );

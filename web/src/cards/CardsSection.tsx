@@ -26,6 +26,8 @@ const VARIANTS = [
 const DESIGNS = [
   { value: "official", label: "Estándar Oficial Google" },
   { value: "minimal", label: "Vidrio minimalista" },
+  { value: "instagram", label: "Instagram (Síguenos)" },
+  { value: "whatsapp", label: "WhatsApp (Escríbenos)" },
 ] as const;
 
 const PRESET_VALUES = SHEET_PRESETS.map((p) => p.value);
@@ -289,6 +291,16 @@ export function CardsSection() {
               </option>
             ))}
           </select>
+          {design === "instagram" && (
+            <p className="field-help">
+              El QR (o el NFC) usa el enlace corto de la cola: en Enlaces, apunta ese enlace a tu perfil de Instagram.
+            </p>
+          )}
+          {design === "whatsapp" && (
+            <p className="field-help">
+              El QR (o el NFC) usa el enlace corto de la cola: en Enlaces, apunta ese enlace a tu WhatsApp.
+            </p>
+          )}
           <label className="check-row">
             <input type="checkbox" id="card-mirror" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
             Modo Espejo (impresión posterior transparente)

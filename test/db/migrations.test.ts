@@ -51,6 +51,7 @@ import m00017 from "../../supabase/migrations/00017_feedback_customer_phone.sql?
 import m00018 from "../../supabase/migrations/00018_businesses.sql?raw";
 import m00019 from "../../supabase/migrations/00019_print_queue.sql?raw";
 import m00020 from "../../supabase/migrations/00020_printed_at.sql?raw";
+import m00021 from "../../supabase/migrations/00021_business_report_links.sql?raw";
 
 interface Migration {
   version: number;
@@ -80,6 +81,7 @@ const MIGRATIONS: Migration[] = [
   { version: 18, name: "00018_businesses", sql: m00018 },
   { version: 19, name: "00019_print_queue", sql: m00019 },
   { version: 20, name: "00020_printed_at", sql: m00020 },
+  { version: 21, name: "00021_business_report_links", sql: m00021 },
 ];
 
 /** Strips `--` comments so a prose version number is never read as a claim. */

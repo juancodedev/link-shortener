@@ -126,6 +126,15 @@ export interface AppVars {
    * usable page — it omits the link rather than printing an empty `mailto:`.
    */
   BILLING_CONTACT?: string;
+
+  /**
+   * Sales WhatsApp number (digits only, country code included, e.g. `56912345678`).
+   *
+   * Used by the landing page pricing section for the "Pedir por WhatsApp" CTA.
+   * Optional because when unset or invalid (such as the `<NUMERO_WHATSAPP>`
+   * placeholder) the page falls back to `BILLING_CONTACT`.
+   */
+  WHATSAPP_VENTAS?: string;
 }
 
 /**

@@ -26,3 +26,19 @@ export function spanishWindow(window: string): string {
   const [one, many] = UNITS[m[2]!.toLowerCase()]!;
   return `${m[1]} ${n === 1 ? one : many}`;
 }
+
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/**
+ * A calendar day (`YYYY-MM-DD`) as `1 dic 2026`.
+ *
+ * Manual instead of Intl: the month abbreviations must match the client
+ * report's (`src/handlers/report.ts`) and never depend on the browser's
+ * installed locale data. Anything that is not a full ISO day comes back as-is.
+ */
+export function spanishShortDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  const monthName = MONTHS[Number(month) - 1];
+  if (!year || !day || !monthName) return isoDate;
+  return `${Number(day)} ${monthName} ${year}`;
+}

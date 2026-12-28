@@ -448,7 +448,7 @@ function renderReactivate(slug: string, contact?: string): string {
  * not a plain address, a `mailto:`, or an http(s) URL is discarded, and the
  * page falls back to showing the instructions without a link.
  */
-function safeContactHref(contact?: string): string | null {
+export function safeContactHref(contact?: string): string | null {
   if (!contact) return null;
   const value = contact.trim();
   // Accepts a bare address or one already carrying the `mailto:` scheme.

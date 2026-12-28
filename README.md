@@ -156,6 +156,7 @@ each boundary below is a different authentication mechanism, not a different lev
 | `GET` | `/auth/callback` | Supabase OAuth/magic-link callback |
 | `GET` | `/dashboard` | Dashboard HTML — authentication deferred to the browser |
 | `GET` | `/setup/:code` | Card quick setup: destination + client ref for one card — authentication deferred to the browser |
+| `GET` | `/informe/:token` | Client-facing monthly report for one business: aggregate figures only, no login, no JS (`noindex`, `no-store`, `no-referrer`); unknown, rotated or inactive targets all get the same generic 404 |
 | `POST` | `/api/gate` | Action screen: Google redirect, private feedback, optional rating |
 | `GET` | `/:code` | Short-link resolution, click tracking, action screen (registered last) |
 
@@ -204,15 +205,18 @@ Every mutation flushes the tenant's `reg:{code}` KV entries so the change takes 
 | `GET` | `/api/links/by-code/:code` | Look a link up by the code on its card (card quick setup). `auth` only: the tenant is the one that owns the code, and membership in it is checked in the handler; unknown and not-a-member are the same 404 |
 | `POST` | `/api/links/batch` | Create up to 100 links in one call |
 | `GET` | `/api/links/:id/qr.svg` | One card's QR, as a print-ready SVG |
-| `GET` | `/api/links/:id/card.svg` | One 10×10 cm review card: `design=official\|minimal`, `variant=hybrid\|qr\|nfc` (defaults `official`, `hybrid`); the QR encodes the short URL |
-| `GET` | `/api/cards/nfc.svg` | The "Solo NFC Centrado" card, `design=official\|minimal` (default `official`): no QR and no link, since the NFC tag is written by hand; the Cards section prints it as many times as asked |
+| `GET` | `/api/links/:id/card.svg` | One 10×10 cm card: `design=official\|minimal\|instagram\|whatsapp`, `variant=hybrid\|qr\|nfc` (defaults `official`, `hybrid`); the QR encodes the short URL |
+| `GET` | `/api/cards/nfc.svg` | The "Solo NFC Centrado" card, `design=official\|minimal\|instagram\|whatsapp` (default `official`): no QR and no link, since the NFC tag is written by hand; the Cards section prints it as many times as asked |
 | `POST` | `/api/links/qr-sheet.zip` | A batch of cards as a ZIP: one SVG per card plus `links.csv` |
 | `GET` | `/api/locations` | List locations (tables, zones) with a link count each |
 | `POST` | `/api/locations` | Create one location, optionally inside a business (`business_id`) |
 | `PATCH` | `/api/locations/:id` | Rename a location, switch it off, or move it to a business (`business_id`, or `null` to detach) |
-| `GET` | `/api/businesses` | List businesses ("locales") with a branch count each |
-| `POST` | `/api/businesses` | Create one business |
+| `GET` | `/api/businesses` | List businesses ("locales") with a branch count each, plus `report_token` and the latest Google review reading (`review_total`, `review_total_date`) |
+| `POST` | `/api/businesses` | Create one business (its report link and review reading start null) |
 | `PATCH` | `/api/businesses/:id` | Rename a business or switch it off |
+| `POST` | `/api/businesses/:id/report-link` | Create the report link if missing; `{ rotate: true }` replaces the token, invalidating the old URL |
+| `DELETE` | `/api/businesses/:id/report-link` | Remove the report link (its URL stops resolving) |
+| `POST` | `/api/businesses/:id/review-counts` | Save today's Google Maps review total (`{ total }`, non-negative integer); one reading per business and Chile calendar day |
 | `GET` | `/api/clients/metrics` | Per-`client_ref` visitor rollup |
 | `GET` | `/api/traffic/hourly` | Scans per local hour of the day (last 30 days, `America/Santiago`), always 24 buckets |
 | `GET` | `/api/links/print-queue` | Links waiting to be printed (oldest first), with the short URL each QR encodes |
@@ -458,7 +462,11 @@ public.profiles          id → auth.users, tenant_id, role (owner | admin | mem
 public.short_code_registry short_code (PK) → tenants.id (CASCADE), link_id, created_at
 analytics.link_clicks    id, tenant_id, link_id, ip_hash, user_agent_summary,
                          device_type, country_code, referrer, referrer_source, created_at
-public.businesses        id, tenant_id (CASCADE), name, is_active, created_at
+public.businesses        id, tenant_id (CASCADE), name, is_active, created_at,
+                         report_token (UNIQUE where present)
+public.business_review_counts  id, business_id (CASCADE), tenant_id (CASCADE),
+                         captured_on (DATE), total_reviews (>= 0), created_at
+                         UNIQUE (business_id, captured_on)
 public.locations         id, tenant_id (CASCADE), business_id (NULLABLE, SET NULL),
                          name, slug, is_active, created_at
 {tenant}.links           id, original_url (NULLABLE), short_code, title, client_ref,
@@ -476,6 +484,19 @@ comment pickers; it changes no redirect, and a link keeps showing its current br
 
 **Apply migration `00018` before deploying that code.** The links list, the locations list and the
 feedback inbox all join `public.businesses`; against a database without it they fail with a 500.
+
+**Apply migration `00021` before deploying the report code.** It adds `public.businesses.report_token`
+and `public.business_review_counts`; without it `GET /api/businesses`, the report-link endpoints and
+`GET /informe/:token` fail.
+
+The report's link belongs to a **business** ("local"), not a tenant or a branch. Its token is 24
+random bytes as base64url (32 characters), so the URL is the only credential: rotating or removing it
+from the dashboard table above stops the old URL immediately. «Reseñas nuevas en Google» is not
+measured by the app (it never reads Google Maps); it comes from the operator's monthly readings, and
+is computed as the latest reading minus the newest reading at least 20 days older, with both dates
+shown. The in-store star average follows the same `MIN_RATED_SAMPLE` floor as the action screen.
+The report shows aggregate figures only — no comments, contacts, admin links or tenant identifiers —
+and avoids `%`-based CSS so the page needs no script at all.
 
 `public.short_code_registry` has RLS enabled with **no** policy for `anon`/`authenticated`, so a
 browser holding the publishable key cannot enumerate every tenant's short codes in one query.

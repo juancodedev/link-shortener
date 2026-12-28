@@ -28,6 +28,11 @@ import { listPrintQueue, markPrinted } from "./api/print-queue";
 import { linkCardSvg, nfcCardSvg } from "./api/cards";
 import { listLocations, createLocation, updateLocation } from "./api/locations";
 import { listBusinesses, createBusiness, updateBusiness } from "./api/businesses";
+import {
+  createBusinessReportLink,
+  deleteBusinessReportLink,
+  saveBusinessReviewCount,
+} from "./api/business-report";
 import { linkQrSvg, batchQrSheet } from "./api/qr";
 import { exportFeedbackCsv, listFeedback, reviewGateMetrics } from "./api/review-gate";
 import {
@@ -197,6 +202,15 @@ export function createApp(_env: AppEnv): Hono<{ Bindings: AppEnv; Variables: Hon
   app.get("/api/businesses", auth, tenantMembershipMiddleware, listBusinesses);
   app.post("/api/businesses", auth, tenantMembershipMiddleware, createBusiness);
   app.patch("/api/businesses/:id", auth, tenantMembershipMiddleware, updateBusiness);
+
+  // The client-facing monthly report link (`/informe/<token>`): created,
+  // rotated and removed here by the operator. The report itself is public and
+  // read-only (src/handlers/report.ts); nothing about the businesses logs in.
+  app.post("/api/businesses/:id/report-link", auth, tenantMembershipMiddleware, createBusinessReportLink);
+  app.delete("/api/businesses/:id/report-link", auth, tenantMembershipMiddleware, deleteBusinessReportLink);
+  // The Google Maps review total the operator reads once a month, so the
+  // report can show how many reviews are new.
+  app.post("/api/businesses/:id/review-counts", auth, tenantMembershipMiddleware, saveBusinessReviewCount);
 
   // The action screen's three views in one response. They describe the same
   // scans and the dashboard renders them on one screen, so fetching them

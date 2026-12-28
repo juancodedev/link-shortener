@@ -27,12 +27,26 @@ interface BusinessRow {
   created_at: string;
 }
 
+/** A list row: the business plus its report link and latest review reading. */
+interface BusinessListRow extends BusinessRow {
+  location_count: string;
+  report_token: string | null;
+  review_total: number | string | null;
+  review_total_date: string | null;
+}
+
 export interface BusinessResource {
   id: string;
   name: string;
   is_active: boolean;
   /** Branches (locations) currently grouped under this business. */
   location_count: number;
+  /** Token in the public `/informe/<token>` URL, or null when no link exists. */
+  report_token: string | null;
+  /** Latest Google Maps review total entered by the operator, or null. */
+  review_total: number | null;
+  /** Date (`YYYY-MM-DD`) of that reading, or null. */
+  review_total_date: string | null;
 }
 
 /** Longest accepted display name. Matches the locations API. */
@@ -75,11 +89,20 @@ export const listBusinesses: Handler<{
   const tenant = c.get("tenant");
 
   const rows = await withClient(c.env, async (client) => {
-    const res = await client.query<BusinessRow & { location_count: string }>(
-      `SELECT b.id, b.name, b.is_active, b.created_at,
+    const res = await client.query<BusinessListRow>(
+      `SELECT b.id, b.name, b.is_active, b.created_at, b.report_token,
               (SELECT COUNT(*)::text FROM public.locations l WHERE l.business_id = b.id)
-                AS location_count
+                AS location_count,
+              rc.total_reviews AS review_total,
+              to_char(rc.captured_on, 'YYYY-MM-DD') AS review_total_date
          FROM public.businesses b
+         LEFT JOIN LATERAL (
+           SELECT c.total_reviews, c.captured_on
+             FROM public.business_review_counts c
+            WHERE c.business_id = b.id
+            ORDER BY c.captured_on DESC
+            LIMIT 1
+         ) rc ON true
         WHERE b.tenant_id = $1
         ORDER BY b.name ASC`,
       [tenant.tenantId],
@@ -93,6 +116,10 @@ export const listBusinesses: Handler<{
     is_active: r.is_active,
     // COUNT comes back as a string; the dashboard renders it as a number.
     location_count: Number(r.location_count),
+    report_token: r.report_token ?? null,
+    review_total:
+      r.review_total === null || r.review_total === undefined ? null : Number(r.review_total),
+    review_total_date: r.review_total_date ?? null,
   }));
 
   return c.json({ businesses });
@@ -130,7 +157,15 @@ export const createBusiness: Handler<{
 
     return c.json(
       {
-        business: { id: row.id, name: row.name, is_active: row.is_active, location_count: 0 },
+        business: {
+          id: row.id,
+          name: row.name,
+          is_active: row.is_active,
+          location_count: 0,
+          report_token: null,
+          review_total: null,
+          review_total_date: null,
+        },
       },
       201,
     );

@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getBranches, loadBranches, resetBranches } from "../../src/branches/store";
+import { getBranches, loadBranches, resetBranches, type Business } from "../../src/branches/store";
 import { BusinessesSection } from "../../src/businesses/BusinessesSection";
 import { provideLinksLoad } from "../../src/links/reload";
-import { count, installApi, settle, type Call } from "../links/harness";
+import { count, installApi, installClipboard, settle, type Call } from "../links/harness";
 import { stubApiReady } from "../api-stub";
 
 // The Businesses and branches card (odd/tasks/business-branches.md S3, and the
@@ -25,7 +25,7 @@ const BRANCHES = [
   { id: "loc-9", name: "Cards", business_id: null, is_active: true, link_count: 59 },
 ];
 
-type Lists = { branches: unknown[]; businesses: unknown[] };
+type Lists = { branches: unknown[]; businesses: Business[] };
 type Write = (method: string, path: string, body: unknown) => unknown;
 
 /** GET the two lists from `lists`; every write goes to `write` (ok by default). */
@@ -354,5 +354,180 @@ describe("Businesses island — actions", () => {
 
     expect(group("Nuevo")).toBeDefined();
     expect(getBranches().businesses).toHaveLength(4);
+  });
+});
+
+// The client-facing report link per local and the operator's monthly Google
+// review reading (odd/tasks/business-report-link.md S1, S3, S4).
+const REPORT_TOKEN = "Abcdefghijklmnopqrstuvwxyz012345";
+const REPORT_URL = `${window.location.origin}/informe/${REPORT_TOKEN}`;
+const REPORT_BUSINESSES = [
+  {
+    id: "biz-1",
+    name: "Café Central",
+    is_active: true,
+    report_token: REPORT_TOKEN,
+    review_total: 142,
+    review_total_date: "2026-12-01",
+  },
+  {
+    id: "biz-2",
+    name: "Sabores",
+    is_active: true,
+    report_token: null,
+    review_total: null,
+    review_total_date: null,
+  },
+];
+
+describe("Businesses island — client report link and Google reviews", () => {
+  it("creates the report link for a local that has none, then shows its URL", async () => {
+    const lists: Lists = {
+      branches: BRANCHES,
+      businesses: [
+        {
+          id: "biz-1",
+          name: "Café Central",
+          is_active: true,
+          report_token: null,
+          review_total: null,
+          review_total_date: null,
+        },
+      ],
+    };
+    const calls = businessesApi(lists, (method, path) => {
+      if (method === "POST" && path === "/api/businesses/biz-1/report-link") {
+        lists.businesses = [{ ...lists.businesses[0]!, report_token: REPORT_TOKEN }];
+        return { report_token: REPORT_TOKEN };
+      }
+      return { ok: true };
+    });
+    await mount();
+
+    expect(document.getElementById("report-url-biz-1")).toBeNull();
+    await click(buttonIn(group("Café Central"), "Crear link"));
+
+    expect(writes(calls)).toEqual([
+      { method: "POST", path: "/api/businesses/biz-1/report-link", body: {} },
+    ]);
+    expect(count(calls, "GET", "/api/businesses")).toBe(2);
+    expect(reloads).toHaveBeenCalledTimes(1);
+    const urlInput = input("report-url-biz-1");
+    expect(urlInput.value).toBe(REPORT_URL);
+    expect(urlInput.readOnly).toBe(true);
+    expect(buttonIn(group("Café Central"), "Copiar")).toBeDefined();
+    expect(buttonIn(group("Café Central"), "Rotar")).toBeDefined();
+    expect(buttonIn(group("Café Central"), "Quitar")).toBeDefined();
+  });
+
+  it("shows the link, opens it in a new tab, copies it, and shows the latest Google reading", async () => {
+    const written = installClipboard();
+    businessesApi({ branches: BRANCHES, businesses: REPORT_BUSINESSES });
+    await mount();
+
+    const central = group("Café Central");
+    expect(input("report-url-biz-1").value).toBe(REPORT_URL);
+    expect(input("report-url-biz-1").readOnly).toBe(true);
+    const open = [...central.querySelectorAll("a")].find((a) => a.textContent === "Abrir")!;
+    expect(open.getAttribute("href")).toBe(REPORT_URL);
+    expect(open.getAttribute("target")).toBe("_blank");
+    expect(open.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(central.textContent).toContain("Última lectura: 142 al 1 dic 2026.");
+    expect(group("Sabores").textContent).toContain("Aún no hay una lectura registrada.");
+    expect(group("Sabores").querySelector("#report-url-biz-2")).toBeNull();
+
+    await click(buttonIn(central, "Copiar"));
+    expect(written).toEqual([REPORT_URL]);
+    expect(msg().className).toBe("message success");
+    expect(msg().textContent).toBe("Link copiado.");
+  });
+
+  it("says so when the clipboard refuses the copy", async () => {
+    installClipboard(true);
+    businessesApi({ branches: BRANCHES, businesses: REPORT_BUSINESSES });
+    await mount();
+
+    await click(buttonIn(group("Café Central"), "Copiar"));
+
+    expect(msg().className).toBe("message error");
+    expect(msg().textContent).toBe("No se pudo copiar el link.");
+  });
+
+  it("rotates and removes the report link, reloading after each", async () => {
+    const calls = businessesApi({ branches: BRANCHES, businesses: REPORT_BUSINESSES });
+    await mount();
+
+    await click(buttonIn(group("Café Central"), "Rotar"));
+    await click(buttonIn(group("Café Central"), "Quitar"));
+
+    expect(writes(calls)).toEqual([
+      { method: "POST", path: "/api/businesses/biz-1/report-link", body: { rotate: true } },
+      { method: "DELETE", path: "/api/businesses/biz-1/report-link" },
+    ]);
+    expect(count(calls, "GET", "/api/locations")).toBe(3);
+    expect(reloads).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves today's Google review total for the local and shows it after the reload", async () => {
+    const lists: Lists = { branches: BRANCHES, businesses: [REPORT_BUSINESSES[0]!] };
+    const calls = businessesApi(lists, (method, path, body) => {
+      if (method === "POST" && path === "/api/businesses/biz-1/review-counts") {
+        const total = (body as { total: number }).total;
+        lists.businesses = [{ ...lists.businesses[0]!, review_total: total, review_total_date: "2026-12-27" }];
+        return { captured_on: "2026-12-27", total_reviews: total };
+      }
+      return { ok: true };
+    });
+    await mount();
+
+    fireEvent.change(input("review-total-biz-1"), { target: { value: "150" } });
+    await click(buttonIn(group("Café Central"), "Guardar"));
+
+    expect(writes(calls)).toEqual([
+      { method: "POST", path: "/api/businesses/biz-1/review-counts", body: { total: 150 } },
+    ]);
+    expect(reloads).toHaveBeenCalledTimes(1);
+    expect(group("Café Central").textContent).toContain("Última lectura: 150 al 27 dic 2026.");
+    expect(input("review-total-biz-1").value).toBe("");
+  });
+
+  it.each([
+    ["blank", "   "],
+    ["fractional", "12.5"],
+    ["negative", "-1"],
+  ])("sends nothing when the review total is %s", async (_case, value) => {
+    const calls = businessesApi({ branches: BRANCHES, businesses: REPORT_BUSINESSES });
+    await mount();
+
+    fireEvent.change(input("review-total-biz-1"), { target: { value } });
+    await click(buttonIn(group("Café Central"), "Guardar"));
+
+    expect(writes(calls)).toEqual([]);
+    expect(reloads).not.toHaveBeenCalled();
+    expect(msg().className).toBe("message error");
+    expect(msg().textContent).toBe("Ingresa un total de reseñas válido.");
+  });
+
+  it.each([
+    ["creating", "Sabores", "Crear link", "No se pudo crear el link del informe."],
+    ["rotating", "Café Central", "Rotar", "No se pudo rotar el link del informe."],
+    ["removing", "Café Central", "Quitar", "No se pudo quitar el link del informe."],
+    ["saving the review total", "Café Central", "Guardar", "No se pudo guardar el total de reseñas."],
+  ])("says so when %s is refused, and reloads nothing", async (_case, bizName, buttonText, text) => {
+    const calls = businessesApi(
+      { branches: BRANCHES, businesses: REPORT_BUSINESSES },
+      () => new Response("{}", { status: 500 }),
+    );
+    await mount();
+
+    if (buttonText === "Guardar") {
+      fireEvent.change(input("review-total-biz-1"), { target: { value: "150" } });
+    }
+    await click(buttonIn(group(bizName), buttonText));
+
+    expect(msg().className).toBe("message error");
+    expect(msg().textContent).toBe(text);
+    expect(reloads).not.toHaveBeenCalled();
+    expect(count(calls, "GET", "/api/businesses")).toBe(1);
   });
 });

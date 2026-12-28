@@ -29,7 +29,17 @@ export type Branch = {
 };
 
 /** A business ("local") as GET /api/businesses returns it. */
-export type Business = { id: string; name: string; is_active?: boolean };
+export type Business = {
+  id: string;
+  name: string;
+  is_active?: boolean;
+  /** Token in the public `/informe/<token>` URL, or null/absent when no link exists. */
+  report_token?: string | null;
+  /** Latest Google Maps review total entered by the operator, or null/absent. */
+  review_total?: number | null;
+  /** Chile calendar day (`YYYY-MM-DD`) of that reading, or null/absent. */
+  review_total_date?: string | null;
+};
 
 export type BranchesState = {
   /** "error" keeps the last lists: the pickers and the filter stay usable, the card says so. */

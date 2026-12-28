@@ -65,15 +65,64 @@ describe("GET /api/businesses", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("lists the tenant's locales with a branch count each, as a number", async () => {
-    const calls = mockDb(() => [{ ...BUSINESS_ROW, location_count: "2" }]);
+    const calls = mockDb(() => [
+      {
+        ...BUSINESS_ROW,
+        location_count: "2",
+        report_token: "A".repeat(32),
+        review_total: "142",
+        review_total_date: "2026-12-01",
+      },
+    ]);
 
     const { c, jsonFn } = mockContext();
     await listBusinesses(c as any, vi.fn() as any);
 
     expect(calls[0]!.sql).toContain("b.tenant_id = $1");
+    expect(calls[0]!.sql).toContain("b.report_token");
+    expect(calls[0]!.sql).toContain("business_review_counts");
     expect(calls[0]!.params).toContain("tenant-uuid");
     expect(jsonFn.mock.calls[0]![0]).toEqual({
-      businesses: [{ id: "biz-1", name: "Café Central", is_active: true, location_count: 2 }],
+      businesses: [
+        {
+          id: "biz-1",
+          name: "Café Central",
+          is_active: true,
+          location_count: 2,
+          report_token: "A".repeat(32),
+          review_total: 142,
+          review_total_date: "2026-12-01",
+        },
+      ],
+    });
+  });
+
+  it("reports no report link or reading as null", async () => {
+    mockDb(() => [
+      {
+        ...BUSINESS_ROW,
+        location_count: "0",
+        report_token: null,
+        review_total: null,
+        review_total_date: null,
+      },
+    ]);
+
+    const { c, jsonFn } = mockContext();
+    await listBusinesses(c as any, vi.fn() as any);
+
+    expect(jsonFn.mock.calls[0]![0]).toEqual({
+      businesses: [
+        {
+          id: "biz-1",
+          name: "Café Central",
+          is_active: true,
+          location_count: 0,
+          report_token: null,
+          review_total: null,
+          review_total_date: null,
+        },
+      ],
     });
   });
 
@@ -97,7 +146,14 @@ describe("POST /api/businesses", () => {
     expect(calls[0]!.sql).toMatch(/INSERT INTO public\.businesses \(tenant_id, name\)/);
     expect(calls[0]!.params).toEqual(["tenant-uuid", "Café Central"]);
     expect(jsonFn).toHaveBeenCalledWith(
-      { business: { id: "biz-1", name: "Café Central", is_active: true, location_count: 0 } },
+      {
+        business: {
+          id: "biz-1",
+          name: "Café Central",
+          is_active: true,
+          location_count: 0,
+        },
+      },
       201,
     );
   });
